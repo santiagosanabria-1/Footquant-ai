@@ -1,0 +1,142 @@
+/*
+ * FootQuant AI — sistema de diseño (Light Mode).
+ * Paleta oficial (docs/ARCHITECTURE.md §5.1) mapeada a las variables semánticas de shadcn/ui.
+ * Contrastes WCAG verificados; ver la tabla en docs/DESIGN_SYSTEM.md.
+ */
+@import 'tailwindcss';
+
+/* Componentes del paquete compartido (Tailwind no escanea node_modules por defecto). */
+@source '../components';
+
+:root {
+  /* Paleta base */
+  --fq-bg: #f5f7fa;
+  --fq-surface: #ffffff;
+  --fq-text: #102a43;
+  --fq-brand: #047857;
+  --fq-secondary: #2563eb;
+  --fq-muted-text: #64748b;
+  --fq-border: #e2e8f0;
+  --fq-warning: #d97706;
+  --fq-error: #dc2626;
+
+  /* Semántica shadcn */
+  --background: var(--fq-bg);
+  --foreground: var(--fq-text);
+  --card: var(--fq-surface);
+  --card-foreground: var(--fq-text);
+  --popover: var(--fq-surface);
+  --popover-foreground: var(--fq-text);
+  --primary: var(--fq-brand);
+  --primary-foreground: #ffffff;
+  --secondary: #eef2f6;
+  --secondary-foreground: var(--fq-text);
+  --muted: #f1f5f9;
+  /* #64748B no alcanza 4,5:1 sobre --background ni --muted; se usa un tono derivado
+     ligeramente más oscuro que cumple AA en todas las superficies neutras. */
+  --muted-foreground: #5f6e82;
+  --accent: #eef2f6;
+  --accent-foreground: var(--fq-text);
+  --destructive: var(--fq-error);
+  --destructive-foreground: #ffffff;
+  --border: var(--fq-border);
+  /* Bordes de controles de formulario: ≥ 3:1 (WCAG 1.4.11). */
+  --input: #7d8ba1;
+  --ring: var(--fq-secondary);
+  --info: var(--fq-secondary);
+  --info-soft: #eff6ff;
+  --info-strong: #1d4ed8;
+  --warning: var(--fq-warning);
+  /* #D97706 no sirve como texto (≈3:1); el texto de aviso usa ámbar 700. */
+  --warning-strong: #b45309;
+  --warning-soft: #fffbeb;
+  --success-soft: #ecfdf5;
+  --destructive-strong: #b91c1c;
+  --destructive-soft: #fef2f2;
+
+  --radius: 0.5rem;
+
+  --sidebar: var(--fq-surface);
+  --sidebar-foreground: var(--fq-text);
+  --sidebar-border: var(--fq-border);
+  --sidebar-accent: #ecfdf5;
+  --sidebar-accent-foreground: var(--fq-brand);
+
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-strong: var(--destructive-strong);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-strong: var(--info-strong);
+  --color-warning: var(--warning);
+  --color-warning-strong: var(--warning-strong);
+  --color-warning-soft: var(--warning-soft);
+  --color-success-soft: var(--success-soft);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: 'cv11';
+  }
+
+  /* Cifras alineadas en tablas y métricas. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

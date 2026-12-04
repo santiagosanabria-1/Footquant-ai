@@ -1,0 +1,11 @@
+{
+  "name": "@footquant/analytics-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/run.mjs uvicorn app.main:create_app --factory --reload --port 8000",
+    "lint": "node scripts/run.mjs ruff check . && node scripts/run.mjs ruff format --check .",
+    "test": "node scripts/run.mjs pytest"
+  }
+}

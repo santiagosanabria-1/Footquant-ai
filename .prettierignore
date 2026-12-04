@@ -1,0 +1,6 @@
+pnpm-lock.yaml
+apps/api/src/generated
+docs
+services/analytics-engine
+**/.next
+**/dist

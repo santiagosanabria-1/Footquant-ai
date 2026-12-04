@@ -1,0 +1,911 @@
+// FootQuant AI — esquema relacional (docs/DATABASE.md).
+// Convenciones:
+//  - Tablas/columnas en snake_case; todas las fechas timestamptz en UTC.
+//  - Entidades deportivas: UNIQUE(provider, external_id) para upserts idempotentes
+//    y columnas de procedencia (fetched_at, is_synthetic) — ADR-0008.
+//  - Única vía para cambiar el esquema: prisma migrate.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────────────────────
+// Enumeraciones estables
+// ─────────────────────────────────────────────────────────────
+
+/// Tipo de dato de toda cifra (ADR-0008).
+enum DataKind {
+  observed
+  estimate
+  simulation
+  synthetic
+
+  @@map("data_kind")
+}
+
+enum UserStatus {
+  active
+  invited
+  disabled
+
+  @@map("user_status")
+}
+
+enum CompetitionType {
+  league
+  cup
+  other
+
+  @@map("competition_type")
+}
+
+enum SyncRunStatus {
+  running
+  succeeded
+  partial
+  failed
+  skipped_quota
+
+  @@map("sync_run_status")
+}
+
+enum ModelVersionStatus {
+  draft
+  evaluated
+  active
+  retired
+
+  @@map("model_version_status")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Identidad, organizaciones y permisos
+// ─────────────────────────────────────────────────────────────
+
+model Organization {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String   @db.VarChar(120)
+  slug      String   @unique @db.VarChar(64)
+  /// Plan comercial futuro; hoy siempre `personal` (sin facturación).
+  plan      String   @default("personal") @db.VarChar(32)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  memberships         Membership[]
+  roles               Role[]
+  sessions            Session[]
+  favoriteTeams       FavoriteTeam[]
+  trackedCompetitions TrackedCompetition[]
+  experiments         Experiment[]
+  auditLogs           AuditLog[]
+  settings            AppSetting[]
+
+  @@map("organization")
+}
+
+model User {
+  id               String     @id @default(uuid(7)) @db.Uuid
+  /// Normalizado a minúsculas en la aplicación antes de guardar.
+  email            String     @unique @db.VarChar(254)
+  passwordHash     String?    @map("password_hash") @db.VarChar(255)
+  displayName      String     @map("display_name") @db.VarChar(120)
+  status           UserStatus @default(invited)
+  failedLoginCount Int        @default(0) @map("failed_login_count")
+  lockedUntil      DateTime?  @map("locked_until") @db.Timestamptz(3)
+  lastLoginAt      DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt        DateTime?  @map("deleted_at") @db.Timestamptz(3)
+
+  memberships   Membership[]
+  sessions      Session[]
+  favoriteTeams FavoriteTeam[]
+  auditLogs     AuditLog[]
+
+  @@map("app_user")
+}
+
+model Role {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  /// NULL = rol de sistema disponible para todas las organizaciones.
+  organizationId String?  @map("organization_id") @db.Uuid
+  key            String   @db.VarChar(64)
+  name           String   @db.VarChar(120)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization?    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  permissions  RolePermission[]
+  memberships  Membership[]
+
+  // Unicidad de roles de sistema (organization_id NULL) se refuerza con un índice parcial en SQL.
+  @@unique([organizationId, key])
+  @@map("role")
+}
+
+model Permission {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  /// Formato `recurso:acción`, p. ej. `fixtures:read`, `admin:sync:run`.
+  key         String   @unique @db.VarChar(96)
+  description String   @db.VarChar(255)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  roles RolePermission[]
+
+  @@map("permission")
+}
+
+model RolePermission {
+  roleId       String @map("role_id") @db.Uuid
+  permissionId String @map("permission_id") @db.Uuid
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permission")
+}
+
+model Membership {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  roleId         String   @map("role_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role         Role         @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+  @@index([roleId])
+  @@map("membership")
+}
+
+model Session {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  /// SHA-256 del token opaco; el token en claro nunca se guarda (ADR-0004).
+  tokenHash      String    @unique @map("token_hash") @db.Char(64)
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
+  lastSeenAt     DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(3)
+  ip             String?   @db.VarChar(45)
+  userAgent      String?   @map("user_agent") @db.VarChar(512)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("session")
+}
+
+model FavoriteTeam {
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  teamId         String   @map("team_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  team         Team         @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@id([organizationId, userId, teamId])
+  @@index([teamId])
+  @@map("favorite_team")
+}
+
+model TrackedCompetition {
+  organizationId String   @map("organization_id") @db.Uuid
+  competitionId  String   @map("competition_id") @db.Uuid
+  /// Menor número = mayor prioridad en el presupuesto de cuota.
+  priority       Int      @default(100) @db.SmallInt
+  syncEnabled    Boolean  @default(true) @map("sync_enabled")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  competition  Competition  @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+
+  @@id([organizationId, competitionId])
+  @@index([competitionId])
+  @@map("tracked_competition")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Catálogo deportivo (global, sin organization_id)
+// ─────────────────────────────────────────────────────────────
+
+model Country {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  provider    String   @db.VarChar(32)
+  /// La fuente puede identificar países por nombre; se usa como external_id en ese caso.
+  externalId  String   @map("external_id") @db.VarChar(64)
+  name        String   @db.VarChar(120)
+  code        String?  @db.VarChar(8)
+  flagUrl     String?  @map("flag_url") @db.VarChar(512)
+  isSynthetic Boolean  @default(false) @map("is_synthetic")
+  fetchedAt   DateTime @map("fetched_at") @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  competitions Competition[]
+  teams        Team[]
+
+  @@unique([provider, externalId])
+  @@map("country")
+}
+
+model Competition {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  provider    String          @db.VarChar(32)
+  externalId  String          @map("external_id") @db.VarChar(64)
+  countryId   String?         @map("country_id") @db.Uuid
+  name        String          @db.VarChar(160)
+  type        CompetitionType @default(other)
+  logoUrl     String?         @map("logo_url") @db.VarChar(512)
+  isSynthetic Boolean         @default(false) @map("is_synthetic")
+  fetchedAt   DateTime        @map("fetched_at") @db.Timestamptz(3)
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  country  Country?             @relation(fields: [countryId], references: [id], onDelete: SetNull)
+  seasons  Season[]
+  trackers TrackedCompetition[]
+  syncJobs SyncJob[]
+
+  @@unique([provider, externalId])
+  @@index([countryId])
+  @@map("competition")
+}
+
+model Season {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  competitionId String    @map("competition_id") @db.Uuid
+  year          Int       @db.SmallInt
+  startsOn      DateTime? @map("starts_on") @db.Date
+  endsOn        DateTime? @map("ends_on") @db.Date
+  isCurrent     Boolean   @default(false) @map("is_current")
+  /// Cobertura declarada por la fuente, tal cual (se compara con la observada en data_coverage).
+  providerCoverage Json?  @map("provider_coverage")
+  isSynthetic   Boolean   @default(false) @map("is_synthetic")
+  fetchedAt     DateTime  @map("fetched_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  competition       Competition        @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  fixtures          Fixture[]
+  teamSeasons       TeamSeason[]
+  squadMembers      SquadMember[]
+  playerSeasonStats PlayerSeasonStat[]
+  standingSnapshots StandingSnapshot[]
+  coverage          DataCoverage[]
+  syncJobs          SyncJob[]
+
+  @@unique([competitionId, year])
+  @@map("season")
+}
+
+model Venue {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  provider    String   @db.VarChar(32)
+  externalId  String   @map("external_id") @db.VarChar(64)
+  name        String   @db.VarChar(160)
+  city        String?  @db.VarChar(120)
+  capacity    Int?
+  isSynthetic Boolean  @default(false) @map("is_synthetic")
+  fetchedAt   DateTime @map("fetched_at") @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  teams    Team[]
+  fixtures Fixture[]
+
+  @@unique([provider, externalId])
+  @@map("venue")
+}
+
+model Team {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  provider    String   @db.VarChar(32)
+  externalId  String   @map("external_id") @db.VarChar(64)
+  name        String   @db.VarChar(160)
+  shortName   String?  @map("short_name") @db.VarChar(16)
+  countryId   String?  @map("country_id") @db.Uuid
+  venueId     String?  @map("venue_id") @db.Uuid
+  logoUrl     String?  @map("logo_url") @db.VarChar(512)
+  founded     Int?     @db.SmallInt
+  isNational  Boolean  @default(false) @map("is_national")
+  isSynthetic Boolean  @default(false) @map("is_synthetic")
+  fetchedAt   DateTime @map("fetched_at") @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  country           Country?            @relation(fields: [countryId], references: [id], onDelete: SetNull)
+  venue             Venue?              @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  homeFixtures      Fixture[]           @relation("HomeTeam")
+  awayFixtures      Fixture[]           @relation("AwayTeam")
+  teamSeasons       TeamSeason[]
+  squadMembers      SquadMember[]
+  fixtureTeamStats  FixtureTeamStat[]
+  fixtureEvents     FixtureEvent[]
+  lineups           Lineup[]
+  fixturePlayerStat FixturePlayerStat[]
+  playerSeasonStats PlayerSeasonStat[]
+  injuries          Injury[]
+  standingRows      StandingRow[]
+  favorites         FavoriteTeam[]
+
+  @@unique([provider, externalId])
+  @@index([countryId])
+  @@map("team")
+}
+
+model Player {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  provider    String    @db.VarChar(32)
+  externalId  String    @map("external_id") @db.VarChar(64)
+  name        String    @db.VarChar(160)
+  firstName   String?   @map("first_name") @db.VarChar(120)
+  lastName    String?   @map("last_name") @db.VarChar(120)
+  birthDate   DateTime? @map("birth_date") @db.Date
+  nationality String?   @db.VarChar(120)
+  heightCm    Int?      @map("height_cm") @db.SmallInt
+  weightKg    Int?      @map("weight_kg") @db.SmallInt
+  photoUrl    String?   @map("photo_url") @db.VarChar(512)
+  isSynthetic Boolean   @default(false) @map("is_synthetic")
+  fetchedAt   DateTime  @map("fetched_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  squadMembers         SquadMember[]
+  lineupPlayers        LineupPlayer[]
+  fixturePlayerStats   FixturePlayerStat[]
+  playerSeasonStats    PlayerSeasonStat[]
+  injuries             Injury[]
+  eventsAsPlayer       FixtureEvent[]      @relation("EventPlayer")
+  eventsAsAssist       FixtureEvent[]      @relation("EventAssist")
+
+  @@unique([provider, externalId])
+  @@map("player")
+}
+
+model TeamSeason {
+  teamId   String @map("team_id") @db.Uuid
+  seasonId String @map("season_id") @db.Uuid
+
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  season Season @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+
+  @@id([teamId, seasonId])
+  @@index([seasonId])
+  @@map("team_season")
+}
+
+model SquadMember {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  teamId       String   @map("team_id") @db.Uuid
+  seasonId     String   @map("season_id") @db.Uuid
+  playerId     String   @map("player_id") @db.Uuid
+  position     String?  @db.VarChar(32)
+  shirtNumber  Int?     @map("shirt_number") @db.SmallInt
+  fetchedAt    DateTime @map("fetched_at") @db.Timestamptz(3)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  season Season @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, seasonId, playerId])
+  @@index([playerId])
+  @@index([seasonId])
+  @@map("squad_member")
+}
+
+model Referee {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  /// La fuente podría no dar id de árbitro (pendiente de verificar); se normaliza el nombre.
+  name        String   @unique @db.VarChar(160)
+  isSynthetic Boolean  @default(false) @map("is_synthetic")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  fixtures Fixture[]
+
+  @@map("referee")
+}
+
+model Fixture {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  provider      String   @db.VarChar(32)
+  externalId    String   @map("external_id") @db.VarChar(64)
+  seasonId      String   @map("season_id") @db.Uuid
+  round         String?  @db.VarChar(96)
+  kickoffAt     DateTime @map("kickoff_at") @db.Timestamptz(3)
+  /// Código de estado de la fuente (texto: no se acopla a sus códigos).
+  statusCode    String   @map("status_code") @db.VarChar(16)
+  statusElapsed Int?     @map("status_elapsed") @db.SmallInt
+  homeTeamId    String   @map("home_team_id") @db.Uuid
+  awayTeamId    String   @map("away_team_id") @db.Uuid
+  venueId       String?  @map("venue_id") @db.Uuid
+  refereeId     String?  @map("referee_id") @db.Uuid
+  homeGoals     Int?     @map("home_goals") @db.SmallInt
+  awayGoals     Int?     @map("away_goals") @db.SmallInt
+  htHomeGoals   Int?     @map("ht_home_goals") @db.SmallInt
+  htAwayGoals   Int?     @map("ht_away_goals") @db.SmallInt
+  etHomeGoals   Int?     @map("et_home_goals") @db.SmallInt
+  etAwayGoals   Int?     @map("et_away_goals") @db.SmallInt
+  penHomeGoals  Int?     @map("pen_home_goals") @db.SmallInt
+  penAwayGoals  Int?     @map("pen_away_goals") @db.SmallInt
+  isSynthetic   Boolean  @default(false) @map("is_synthetic")
+  fetchedAt     DateTime @map("fetched_at") @db.Timestamptz(3)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  season       Season              @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  homeTeam     Team                @relation("HomeTeam", fields: [homeTeamId], references: [id], onDelete: Restrict)
+  awayTeam     Team                @relation("AwayTeam", fields: [awayTeamId], references: [id], onDelete: Restrict)
+  venue        Venue?              @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  referee      Referee?            @relation(fields: [refereeId], references: [id], onDelete: SetNull)
+  teamStats    FixtureTeamStat[]
+  events       FixtureEvent[]
+  lineups      Lineup[]
+  playerStats  FixturePlayerStat[]
+  injuries     Injury[]
+  predictions  Prediction[]
+
+  // CHECK(home_team_id <> away_team_id) se añade en SQL dentro de la migración.
+  @@unique([provider, externalId])
+  @@index([kickoffAt])
+  @@index([seasonId, kickoffAt])
+  @@index([homeTeamId, kickoffAt])
+  @@index([awayTeamId, kickoffAt])
+  @@map("fixture")
+}
+
+/// Estadísticas de equipo por partido en formato largo (la cobertura varía por competición).
+model FixtureTeamStat {
+  fixtureId    String   @map("fixture_id") @db.Uuid
+  teamId       String   @map("team_id") @db.Uuid
+  statKey      String   @map("stat_key") @db.VarChar(64)
+  valueNumeric Decimal? @map("value_numeric") @db.Decimal(12, 4)
+  valueText    String?  @map("value_text") @db.VarChar(64)
+  fetchedAt    DateTime @map("fetched_at") @db.Timestamptz(3)
+
+  fixture Fixture @relation(fields: [fixtureId], references: [id], onDelete: Cascade)
+  team    Team    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@id([fixtureId, teamId, statKey])
+  @@index([teamId, statKey])
+  @@map("fixture_team_stat")
+}
+
+model FixtureEvent {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  fixtureId      String   @map("fixture_id") @db.Uuid
+  teamId         String?  @map("team_id") @db.Uuid
+  playerId       String?  @map("player_id") @db.Uuid
+  assistPlayerId String?  @map("assist_player_id") @db.Uuid
+  minute         Int      @db.SmallInt
+  extraMinute    Int?     @map("extra_minute") @db.SmallInt
+  type           String   @db.VarChar(32)
+  detail         String?  @db.VarChar(96)
+  comments       String?  @db.VarChar(255)
+  /// Hash determinista (fixture, minuto, extra, tipo, detalle, jugador): la fuente no da id de evento.
+  eventHash      String   @map("event_hash") @db.Char(64)
+  fetchedAt      DateTime @map("fetched_at") @db.Timestamptz(3)
+
+  fixture      Fixture @relation(fields: [fixtureId], references: [id], onDelete: Cascade)
+  team         Team?   @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  player       Player? @relation("EventPlayer", fields: [playerId], references: [id], onDelete: SetNull)
+  assistPlayer Player? @relation("EventAssist", fields: [assistPlayerId], references: [id], onDelete: SetNull)
+
+  @@unique([fixtureId, eventHash])
+  @@index([playerId])
+  @@map("fixture_event")
+}
+
+model Lineup {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  fixtureId String   @map("fixture_id") @db.Uuid
+  teamId    String   @map("team_id") @db.Uuid
+  formation String?  @db.VarChar(16)
+  coachName String?  @map("coach_name") @db.VarChar(160)
+  fetchedAt DateTime @map("fetched_at") @db.Timestamptz(3)
+
+  fixture Fixture        @relation(fields: [fixtureId], references: [id], onDelete: Cascade)
+  team    Team           @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  players LineupPlayer[]
+
+  @@unique([fixtureId, teamId])
+  @@map("lineup")
+}
+
+model LineupPlayer {
+  lineupId    String  @map("lineup_id") @db.Uuid
+  playerId    String  @map("player_id") @db.Uuid
+  isStarter   Boolean @map("is_starter")
+  position    String? @db.VarChar(16)
+  grid        String? @db.VarChar(8)
+  shirtNumber Int?    @map("shirt_number") @db.SmallInt
+
+  lineup Lineup @relation(fields: [lineupId], references: [id], onDelete: Cascade)
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@id([lineupId, playerId])
+  @@index([playerId])
+  @@map("lineup_player")
+}
+
+model FixturePlayerStat {
+  fixtureId   String   @map("fixture_id") @db.Uuid
+  playerId    String   @map("player_id") @db.Uuid
+  teamId      String   @map("team_id") @db.Uuid
+  minutes     Int?     @db.SmallInt
+  rating      Decimal? @db.Decimal(4, 2)
+  goals       Int?     @db.SmallInt
+  assists     Int?     @db.SmallInt
+  shotsTotal  Int?     @map("shots_total") @db.SmallInt
+  shotsOn     Int?     @map("shots_on") @db.SmallInt
+  yellowCards Int?     @map("yellow_cards") @db.SmallInt
+  redCards    Int?     @map("red_cards") @db.SmallInt
+  /// Métricas adicionales que dependen de la cobertura de la fuente.
+  extra       Json?
+  fetchedAt   DateTime @map("fetched_at") @db.Timestamptz(3)
+
+  fixture Fixture @relation(fields: [fixtureId], references: [id], onDelete: Cascade)
+  player  Player  @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  team    Team    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@id([fixtureId, playerId])
+  @@index([playerId])
+  @@index([teamId])
+  @@map("fixture_player_stat")
+}
+
+model PlayerSeasonStat {
+  playerId    String   @map("player_id") @db.Uuid
+  teamId      String   @map("team_id") @db.Uuid
+  seasonId    String   @map("season_id") @db.Uuid
+  appearances Int?     @db.SmallInt
+  minutes     Int?
+  goals       Int?     @db.SmallInt
+  assists     Int?     @db.SmallInt
+  shotsTotal  Int?     @map("shots_total") @db.SmallInt
+  shotsOn     Int?     @map("shots_on") @db.SmallInt
+  extra       Json?
+  fetchedAt   DateTime @map("fetched_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  season Season @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+
+  @@id([playerId, teamId, seasonId])
+  @@index([seasonId])
+  @@index([teamId, seasonId])
+  @@map("player_season_stat")
+}
+
+model Injury {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  playerId    String    @map("player_id") @db.Uuid
+  teamId      String    @map("team_id") @db.Uuid
+  fixtureId   String?   @map("fixture_id") @db.Uuid
+  type        String?   @db.VarChar(64)
+  reason      String    @db.VarChar(160)
+  reportedAt  DateTime? @map("reported_at") @db.Timestamptz(3)
+  isSynthetic Boolean   @default(false) @map("is_synthetic")
+  fetchedAt   DateTime  @map("fetched_at") @db.Timestamptz(3)
+
+  player  Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  team    Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  fixture Fixture? @relation(fields: [fixtureId], references: [id], onDelete: Cascade)
+
+  // La unicidad con fixture_id NULL se refuerza con NULLS NOT DISTINCT en SQL.
+  @@unique([playerId, fixtureId, reason])
+  @@index([teamId])
+  @@map("injury")
+}
+
+model StandingSnapshot {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  seasonId    String   @map("season_id") @db.Uuid
+  takenAt     DateTime @map("taken_at") @db.Timestamptz(3)
+  round       String?  @db.VarChar(96)
+  /// Hash del contenido: se inserta un snapshot nuevo solo si cambia.
+  contentHash String   @map("content_hash") @db.Char(64)
+  isSynthetic Boolean  @default(false) @map("is_synthetic")
+
+  season Season        @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  rows   StandingRow[]
+
+  @@unique([seasonId, contentHash])
+  @@index([seasonId, takenAt])
+  @@map("standing_snapshot")
+}
+
+model StandingRow {
+  snapshotId   String  @map("snapshot_id") @db.Uuid
+  teamId       String  @map("team_id") @db.Uuid
+  groupName    String  @default("") @map("group_name") @db.VarChar(96)
+  rank         Int     @db.SmallInt
+  points       Int     @db.SmallInt
+  played       Int     @db.SmallInt
+  win          Int     @db.SmallInt
+  draw         Int     @db.SmallInt
+  loss         Int     @db.SmallInt
+  goalsFor     Int     @map("goals_for") @db.SmallInt
+  goalsAgainst Int     @map("goals_against") @db.SmallInt
+  form         String? @db.VarChar(16)
+
+  snapshot StandingSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  team     Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@id([snapshotId, groupName, teamId])
+  @@index([teamId])
+  @@map("standing_row")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Modelos estadísticos (Model Lab)
+// ─────────────────────────────────────────────────────────────
+
+model StatModel {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  /// `poisson`, `dixon_coles`, `elo`, `logreg`, …
+  key       String   @unique @db.VarChar(64)
+  name      String   @db.VarChar(120)
+  family    String   @db.VarChar(64)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  versions ModelVersion[]
+
+  @@map("model")
+}
+
+model ModelVersion {
+  id           String             @id @default(uuid(7)) @db.Uuid
+  modelId      String             @map("model_id") @db.Uuid
+  version      String             @db.VarChar(32)
+  codeHash     String             @map("code_hash") @db.VarChar(64)
+  params       Json
+  datasetHash  String             @map("dataset_hash") @db.Char(64)
+  trainFrom    DateTime           @map("train_from") @db.Timestamptz(3)
+  trainTo      DateTime           @map("train_to") @db.Timestamptz(3)
+  /// Corte temporal: ningún dato posterior pudo usarse (control de leakage).
+  asOf         DateTime           @map("as_of") @db.Timestamptz(3)
+  seed         Int
+  artifactPath String?            @map("artifact_path") @db.VarChar(512)
+  status       ModelVersionStatus @default(draft)
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  model          StatModel         @relation(fields: [modelId], references: [id], onDelete: Restrict)
+  evaluations    ModelEvaluation[]
+  predictions    Prediction[]
+  experimentRuns ExperimentRun[]
+
+  @@unique([modelId, version])
+  @@map("model_version")
+}
+
+model ModelEvaluation {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  modelVersionId  String   @map("model_version_id") @db.Uuid
+  /// Ámbito evaluado, p. ej. competición/temporadas.
+  scope           Json
+  split           String   @db.VarChar(32)
+  nSamples        Int      @map("n_samples")
+  brier           Decimal? @db.Decimal(10, 6)
+  logLoss         Decimal? @map("log_loss") @db.Decimal(10, 6)
+  mae             Decimal? @db.Decimal(10, 6)
+  rmse            Decimal? @db.Decimal(10, 6)
+  baselineKey     String   @map("baseline_key") @db.VarChar(64)
+  baselineBrier   Decimal? @map("baseline_brier") @db.Decimal(10, 6)
+  baselineLogLoss Decimal? @map("baseline_log_loss") @db.Decimal(10, 6)
+  evaluatedAt     DateTime @default(now()) @map("evaluated_at") @db.Timestamptz(3)
+
+  modelVersion    ModelVersion     @relation(fields: [modelVersionId], references: [id], onDelete: Cascade)
+  calibrationBins CalibrationBin[]
+  predictions     Prediction[]
+
+  @@index([modelVersionId])
+  @@map("model_evaluation")
+}
+
+model CalibrationBin {
+  evaluationId      String  @map("evaluation_id") @db.Uuid
+  binLower          Decimal @map("bin_lower") @db.Decimal(6, 4)
+  binUpper          Decimal @map("bin_upper") @db.Decimal(6, 4)
+  meanPredicted     Decimal @map("mean_predicted") @db.Decimal(8, 6)
+  observedFrequency Decimal @map("observed_frequency") @db.Decimal(8, 6)
+  count             Int
+
+  evaluation ModelEvaluation @relation(fields: [evaluationId], references: [id], onDelete: Cascade)
+
+  @@id([evaluationId, binLower])
+  @@map("calibration_bin")
+}
+
+model Prediction {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  modelVersionId String   @map("model_version_id") @db.Uuid
+  /// Evaluación que respalda la cifra (ADR-0008): sin evaluación no se muestra.
+  evaluationId   String   @map("evaluation_id") @db.Uuid
+  fixtureId      String   @map("fixture_id") @db.Uuid
+  dataKind       DataKind @map("data_kind")
+  payload        Json
+  asOf           DateTime @map("as_of") @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  modelVersion ModelVersion    @relation(fields: [modelVersionId], references: [id], onDelete: Cascade)
+  evaluation   ModelEvaluation @relation(fields: [evaluationId], references: [id], onDelete: Restrict)
+  fixture      Fixture         @relation(fields: [fixtureId], references: [id], onDelete: Cascade)
+
+  // CHECK(data_kind IN ('estimate','simulation')) se añade en SQL.
+  @@unique([modelVersionId, fixtureId])
+  @@index([fixtureId])
+  @@map("prediction")
+}
+
+model Experiment {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String   @db.VarChar(160)
+  config         Json
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  runs         ExperimentRun[]
+
+  @@index([organizationId])
+  @@map("experiment")
+}
+
+model ExperimentRun {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  experimentId   String    @map("experiment_id") @db.Uuid
+  modelVersionId String?   @map("model_version_id") @db.Uuid
+  status         String    @db.VarChar(32)
+  metrics        Json?
+  error          String?
+  startedAt      DateTime  @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt     DateTime? @map("finished_at") @db.Timestamptz(3)
+
+  experiment   Experiment    @relation(fields: [experimentId], references: [id], onDelete: Cascade)
+  modelVersion ModelVersion? @relation(fields: [modelVersionId], references: [id], onDelete: SetNull)
+
+  @@index([experimentId])
+  @@map("experiment_run")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Operación: cuota, sincronización, cobertura, auditoría
+// ─────────────────────────────────────────────────────────────
+
+model ApiRequestLog {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  provider    String   @db.VarChar(32)
+  endpoint    String   @db.VarChar(128)
+  /// Hash de parámetros canónicos (nunca se guardan credenciales).
+  paramsHash  String   @map("params_hash") @db.Char(64)
+  statusCode  Int?     @map("status_code") @db.SmallInt
+  durationMs  Int      @map("duration_ms")
+  fromCache   Boolean  @map("from_cache")
+  quotaCost   Int      @default(0) @map("quota_cost") @db.SmallInt
+  errorCode   String?  @map("error_code") @db.VarChar(64)
+  requestedAt DateTime @default(now()) @map("requested_at") @db.Timestamptz(3)
+
+  @@index([requestedAt])
+  @@index([provider, endpoint, requestedAt])
+  @@map("api_request_log")
+}
+
+model QuotaUsageDaily {
+  provider  String   @db.VarChar(32)
+  /// Día de cuota según el reinicio del proveedor (zona horaria por verificar).
+  usageDate DateTime @map("usage_date") @db.Date
+  used      Int      @default(0)
+  limit     Int
+  reserved  Int      @default(0)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@id([provider, usageDate])
+  @@map("quota_usage_daily")
+}
+
+model SyncJob {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  kind          String   @db.VarChar(64)
+  competitionId String?  @map("competition_id") @db.Uuid
+  seasonId      String?  @map("season_id") @db.Uuid
+  /// Expresión cron (UTC).
+  schedule      String?  @db.VarChar(64)
+  enabled       Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  competition Competition? @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  season      Season?      @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  runs        SyncRun[]
+
+  @@index([competitionId])
+  @@map("sync_job")
+}
+
+model SyncRun {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  syncJobId       String        @map("sync_job_id") @db.Uuid
+  status          SyncRunStatus
+  requestsUsed    Int           @default(0) @map("requests_used")
+  recordsUpserted Int           @default(0) @map("records_upserted")
+  error           String?
+  startedAt       DateTime      @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt      DateTime?     @map("finished_at") @db.Timestamptz(3)
+
+  syncJob SyncJob @relation(fields: [syncJobId], references: [id], onDelete: Cascade)
+
+  @@index([syncJobId, startedAt])
+  @@map("sync_run")
+}
+
+model DataCoverage {
+  seasonId      String   @map("season_id") @db.Uuid
+  /// `fixtures`, `statistics`, `lineups`, `events`, `players`, `injuries`, `standings`.
+  resource      String   @db.VarChar(32)
+  providerFlag  Boolean? @map("provider_flag")
+  /// Proporción observada [0,1] de partidos con el recurso disponible.
+  observedRatio Decimal? @map("observed_ratio") @db.Decimal(5, 4)
+  lastCheckedAt DateTime @map("last_checked_at") @db.Timestamptz(3)
+
+  season Season @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+
+  @@id([seasonId, resource])
+  @@map("data_coverage")
+}
+
+model AuditLog {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String?  @map("organization_id") @db.Uuid
+  actorUserId    String?  @map("actor_user_id") @db.Uuid
+  action         String   @db.VarChar(96)
+  targetType     String?  @map("target_type") @db.VarChar(64)
+  targetId       String?  @map("target_id") @db.VarChar(64)
+  metadata       Json?
+  ip             String?  @db.VarChar(45)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  actor        User?         @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([actorUserId])
+  @@map("audit_log")
+}
+
+model AppSetting {
+  organizationId String   @map("organization_id") @db.Uuid
+  key            String   @db.VarChar(96)
+  value          Json
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@id([organizationId, key])
+  @@map("app_setting")
+}

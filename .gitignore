@@ -1,0 +1,35 @@
+# Dependencias
+node_modules/
+.pnpm-store/
+
+# Builds
+dist/
+.next/
+out/
+build/
+.turbo/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Prisma (cliente generado)
+apps/api/src/generated/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+*.pem
+
+# Varios
+.DS_Store
+Thumbs.db
+*.log
