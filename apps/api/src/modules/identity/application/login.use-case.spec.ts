@@ -66,6 +66,15 @@ describe('LoginUseCase', () => {
     expect(repo.audit.at(-1)).toMatchObject({ metadata: { reason: 'locked' } });
   });
 
+  it('fallos concurrentes se cuentan todos y activan el bloqueo', async () => {
+    const attempts = Array.from({ length: 5 }, () => login.execute(command('incorrecta')));
+    const results = await Promise.allSettled(attempts);
+    expect(results.every((r) => r.status === 'rejected')).toBe(true);
+    const user = [...repo.users.values()][0]!;
+    expect(user.failedLoginCount).toBe(5);
+    expect(user.lockedUntil?.getTime()).toBe(now.getTime() + 15 * 60_000);
+  });
+
   it('usuarios deshabilitados o sin membresía no inician sesión', async () => {
     repo.addUser({ email: 'off@example.com', passwordHash: `fake$${PASSWORD}`, status: 'disabled' }, ownerGrant());
     repo.addUser({ email: 'solo@example.com', passwordHash: `fake$${PASSWORD}` }, null);

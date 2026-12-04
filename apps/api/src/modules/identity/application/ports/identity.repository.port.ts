@@ -74,7 +74,10 @@ export class UserAlreadyExistsError extends Error {
 
 export interface IdentityRepository {
   findCredentialsByEmail(email: string): Promise<UserCredentials | null>;
-  recordFailedLogin(userId: string, failedCount: number, lockedUntil: Date | null): Promise<void>;
+  /** Suma un fallo de forma atómica (sin leer-modificar-escribir) y devuelve el total resultante. */
+  incrementFailedLogins(userId: string): Promise<number>;
+  /** Fija el bloqueo solo si amplía el vigente: peticiones concurrentes nunca lo acortan. */
+  extendLock(userId: string, until: Date): Promise<void>;
   recordSuccessfulLogin(userId: string, at: Date): Promise<void>;
   /** Membresía principal (la más antigua) del usuario, con sus permisos. */
   findPrimaryMembership(userId: string): Promise<MembershipGrant | null>;

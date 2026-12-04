@@ -108,8 +108,10 @@ export class LoginUseCase {
       return { ok: false, reason: 'inactive' };
     }
     if (!(await this.hasher.verify(credentials.passwordHash, password))) {
-      const failed = credentials.failedLoginCount + 1;
-      await this.repository.recordFailedLogin(credentials.id, failed, lockUntilAfterFailure(failed, now));
+      // El contador se incrementa en la BD: fallos concurrentes no se pierden.
+      const failed = await this.repository.incrementFailedLogins(credentials.id);
+      const lockUntil = lockUntilAfterFailure(failed, now);
+      if (lockUntil) await this.repository.extendLock(credentials.id, lockUntil);
       return { ok: false, reason: 'bad_password' };
     }
     const grant = await this.repository.findPrimaryMembership(credentials.id);

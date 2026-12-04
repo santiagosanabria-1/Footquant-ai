@@ -40,13 +40,20 @@ export class InMemoryIdentityRepository implements IdentityRepository {
   }
 
   async findCredentialsByEmail(email: string): Promise<UserCredentials | null> {
-    return [...this.users.values()].find((u) => u.email === email) ?? null;
+    // Copia, como una lectura real: los cambios posteriores no se reflejan en lo ya leído.
+    const user = [...this.users.values()].find((u) => u.email === email);
+    return user ? { ...user } : null;
   }
 
-  async recordFailedLogin(userId: string, failedCount: number, lockedUntil: Date | null): Promise<void> {
+  async incrementFailedLogins(userId: string): Promise<number> {
     const user = this.users.get(userId)!;
-    user.failedLoginCount = failedCount;
-    if (lockedUntil) user.lockedUntil = lockedUntil;
+    user.failedLoginCount += 1;
+    return user.failedLoginCount;
+  }
+
+  async extendLock(userId: string, until: Date): Promise<void> {
+    const user = this.users.get(userId)!;
+    if (user.lockedUntil === null || user.lockedUntil < until) user.lockedUntil = until;
   }
 
   async recordSuccessfulLogin(userId: string, at: Date): Promise<void> {

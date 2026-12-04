@@ -49,10 +49,20 @@ export class PrismaIdentityRepository implements IdentityRepository {
     });
   }
 
-  async recordFailedLogin(userId: string, failedCount: number, lockedUntil: Date | null): Promise<void> {
-    await this.prisma.user.update({
+  async incrementFailedLogins(userId: string): Promise<number> {
+    // UPDATE ... SET failed_login_count = failed_login_count + 1 RETURNING: atómico en PostgreSQL.
+    const user = await this.prisma.user.update({
       where: { id: userId },
-      data: { failedLoginCount: failedCount, ...(lockedUntil ? { lockedUntil } : {}) },
+      data: { failedLoginCount: { increment: 1 } },
+      select: { failedLoginCount: true },
+    });
+    return user.failedLoginCount;
+  }
+
+  async extendLock(userId: string, until: Date): Promise<void> {
+    await this.prisma.user.updateMany({
+      where: { id: userId, OR: [{ lockedUntil: null }, { lockedUntil: { lt: until } }] },
+      data: { lockedUntil: until },
     });
   }
 

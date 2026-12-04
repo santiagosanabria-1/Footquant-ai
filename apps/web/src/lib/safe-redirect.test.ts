@@ -13,6 +13,16 @@ describe('safeNextPath', () => {
     }
   });
 
+  it('rechaza caracteres de control que el navegador eliminaría (/\\t/host → //host)', () => {
+    for (const value of ['/\t/evil.example', '/\n/evil.example', '/\r\n/evil.example', '/\u0000/evil.example', '/\u007f/evil.example']) {
+      expect(safeNextPath(value)).toBe('/');
+    }
+  });
+
+  it('conserva query y hash de rutas internas', () => {
+    expect(safeNextPath('/partidos?liga=1#hoy')).toBe('/partidos?liga=1#hoy');
+  });
+
   it('no redirige de vuelta al login', () => {
     expect(safeNextPath('/login?next=/')).toBe('/');
   });
