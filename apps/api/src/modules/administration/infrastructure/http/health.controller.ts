@@ -2,9 +2,11 @@ import { Controller, Get, HttpStatus, Res } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { ReadinessReport } from '@footquant/types';
 import type { Response } from 'express';
+import { Public } from '../../../identity/infrastructure/http/access.decorators.js';
 import { CheckReadinessUseCase } from '../../application/check-readiness.use-case.js';
 
 @ApiTags('health')
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(private readonly checkReadiness: CheckReadinessUseCase) {}

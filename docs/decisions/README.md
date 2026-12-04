@@ -15,3 +15,4 @@ Formato: Contexto · Decisión · Alternativas · Consecuencias. Estado: `Propue
 | 0009 | Explicaciones deterministas por plantillas detrás de AIProvider | Aceptada |
 | 0010 | Herramientas de test y puertos locales | Aceptada (parcialmente reemplazada por 0011) |
 | 0011 | Ajustes de implementación en la Fase 1 | Aceptada |
+| 0012 | Autenticación, autorización y shell de la Fase 2 | Propuesta |

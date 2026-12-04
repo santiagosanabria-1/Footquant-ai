@@ -8,8 +8,9 @@ Referencia: OWASP ASVS 4/5 nivel 2 y OWASP Top 10. Estado: **pendiente de aproba
 - Cookie `__Host-fq_session`: `HttpOnly`, `Secure` (en producción), `SameSite=Lax`, `Path=/`, sin `Domain`. En desarrollo HTTP local se usa nombre sin prefijo `__Host-` (requisito del prefijo).
 - Contraseñas: **argon2id** (parámetros OWASP: m=19 MiB, t=2, p=1 como mínimo), longitud 12-128, comprobación contra lista de contraseñas comunes.
 - Expiración: inactividad 12 h, absoluta 7 días; rotación del token al iniciar sesión y al cambiar privilegios.
-- Bloqueo progresivo tras intentos fallidos (por cuenta y por IP), mensajes de error genéricos.
-- Registro abierto deshabilitado: el owner se crea por seed/CLI; el resto por invitación.
+- Bloqueo progresivo tras intentos fallidos (por cuenta y por IP), mensajes de error genéricos. Detalle en ADR-0012.
+- Registro abierto deshabilitado: los usuarios se crean con el CLI `user:create` (la contraseña nunca va como argumento); invitaciones en la Fase 7.
+- Restablecer credenciales con el CLI (`--update-existing`) revoca todas las sesiones abiertas del usuario.
 
 ## 2. Autorización
 
@@ -30,12 +31,13 @@ Al usar cookies: `SameSite=Lax` + token CSRF de doble envío (cookie no HttpOnly
 
 ## 5. Cabeceras y transporte
 
-- CSP estricta con nonces (Next), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `frame-ancestors 'none'`, HSTS en producción.
+- *(Fase 7)* CSP estricta con nonces (Next), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `frame-ancestors 'none'`, HSTS en producción.
 - CORS: la API solo acepta el origen de `apps/web` configurado; en desarrollo se usa proxy de mismo origen, así que CORS queda cerrado.
 
 ## 6. Rate limiting
 
-- `@nestjs/throttler` con almacenamiento Redis: global por IP, más estricto en `/auth/*`.
+- Login (Fase 2): ventana fija en Redis de 20 intentos por IP cada 15 min, fail-open si Redis no responde (ADR-0012).
+- *(Fase 7)* `@nestjs/throttler` con almacenamiento Redis, global por IP.
 - Independiente del limitador de salida hacia el proveedor (ver `API_INTEGRATION.md`).
 
 ## 7. Secretos

@@ -12,6 +12,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.js';
+import { PERMISSIONS, SYSTEM_ROLES } from '../src/modules/identity/domain/permissions.js';
 
 const rootEnv = resolve(import.meta.dirname, '../../../.env');
 if (existsSync(rootEnv)) {
@@ -27,27 +28,6 @@ const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url 
 
 const SYNTHETIC = 'synthetic';
 
-export const PERMISSIONS: ReadonlyArray<readonly [key: string, description: string]> = [
-  ['football:read', 'Consultar datos deportivos'],
-  ['favorites:manage', 'Gestionar equipos favoritos'],
-  ['lab:read', 'Consultar el Model Lab'],
-  ['lab:run', 'Ejecutar experimentos en el Model Lab'],
-  ['admin:users:manage', 'Gestionar usuarios y roles'],
-  ['admin:sync:run', 'Lanzar y pausar sincronizaciones'],
-  ['admin:settings:manage', 'Modificar la configuración'],
-  ['admin:audit:read', 'Consultar la auditoría'],
-  ['admin:health:read', 'Consultar el estado de los servicios y el consumo de API'],
-];
-
-export const SYSTEM_ROLES: Record<string, { name: string; permissions: readonly string[] }> = {
-  owner: { name: 'Propietario', permissions: PERMISSIONS.map(([key]) => key) },
-  analyst: {
-    name: 'Analista',
-    permissions: ['football:read', 'favorites:manage', 'lab:read', 'lab:run'],
-  },
-  viewer: { name: 'Lector', permissions: ['football:read', 'favorites:manage', 'lab:read'] },
-};
-
 async function seedReferenceData(): Promise<void> {
   await prisma.organization.upsert({
     where: { slug: 'personal' },
@@ -55,7 +35,7 @@ async function seedReferenceData(): Promise<void> {
     create: { name: 'Espacio personal', slug: 'personal', plan: 'personal' },
   });
 
-  for (const [key, description] of PERMISSIONS) {
+  for (const [key, description] of Object.entries(PERMISSIONS)) {
     await prisma.permission.upsert({ where: { key }, update: { description }, create: { key, description } });
   }
 

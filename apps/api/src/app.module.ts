@@ -8,6 +8,8 @@ import { ENV, type Env } from './config/env.js';
 import { PrismaModule } from './infrastructure/prisma/prisma.module.js';
 import { RedisModule } from './infrastructure/redis/redis.module.js';
 import { AdministrationModule } from './modules/administration/administration.module.js';
+import { FootballModule } from './modules/football/football.module.js';
+import { IdentityModule } from './modules/identity/identity.module.js';
 
 /** Expone la configuración validada como proveedor global. */
 @Module({})
@@ -58,6 +60,8 @@ export class AppModule {
         }),
         PrismaModule,
         RedisModule,
+        IdentityModule,
+        FootballModule,
         AdministrationModule,
       ],
       providers: [

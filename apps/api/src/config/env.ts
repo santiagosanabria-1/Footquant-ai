@@ -8,6 +8,11 @@ export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   WEB_ORIGIN: z.url(),
+  /**
+   * Valor de `trust proxy` de Express: qué proxies pueden fijar X-Forwarded-For.
+   * Por defecto solo loopback (el proxy de Next en local). Ver docs de Express.
+   */
+  TRUST_PROXY: z.string().min(1).default('loopback'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   DATABASE_URL: z
     .url()

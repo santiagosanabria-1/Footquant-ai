@@ -28,6 +28,16 @@ cd ../..
 pnpm dev                      # web :3100, api :4000, engine :8000
 ```
 
+### Usuarios
+
+No hay registro abierto. Crea tu usuario con el CLI (pide la contraseña sin mostrarla; mínimo 12 caracteres):
+
+```bash
+pnpm --filter @footquant/api user:create -- --email tu@correo.com --name "Tu nombre" --role owner
+```
+
+Roles: `owner`, `analyst`, `viewer`. `--update-existing` restablece la contraseña y el rol de un usuario existente y cierra sus sesiones.
+
 | Servicio | URL |
 |---|---|
 | Web | http://localhost:3100 (sistema de diseño en `/sistema-diseno`) |
@@ -39,9 +49,25 @@ pnpm dev                      # web :3100, api :4000, engine :8000
 ```bash
 pnpm turbo run lint typecheck test build
 pnpm --filter @footquant/api test:e2e
+pnpm --filter @footquant/web test:e2e      # Playwright: login, sesión, panel y accesibilidad (axe)
 ```
 
-CI (`.github/workflows/ci.yml`) ejecuta lo mismo con PostgreSQL efímero, comprueba que el esquema no tiene drift y que el seed es idempotente.
+Los E2E web necesitan un usuario owner con las credenciales `E2E_USER_EMAIL` / `E2E_USER_PASSWORD` del `.env`:
+
+```bash
+FOOTQUANT_NEW_USER_PASSWORD="<valor de E2E_USER_PASSWORD>" \
+  pnpm --filter @footquant/api user:create -- --email e2e-owner@footquant.test --name "Owner E2E" --role owner
+```
+
+En local Playwright usa Microsoft Edge instalado y reutiliza la API y la web si ya están arrancadas; si no, levanta las versiones compiladas (`pnpm build` antes). Con `QA_SCREENSHOTS_DIR=<carpeta>` también guarda capturas de desktop, tablet y mobile.
+
+El login limita a 20 intentos por IP cada 15 min, también los correctos. Si varias ejecuciones seguidas devuelven "Demasiados intentos", vacía el contador local:
+
+```bash
+docker exec footquant-redis-1 sh -c 'redis-cli --scan --pattern "fq:login-attempts:*" | xargs -r redis-cli del'
+```
+
+CI (`.github/workflows/ci.yml`) ejecuta lo mismo con PostgreSQL y Redis efímeros, comprueba que el esquema no tiene drift y que el seed es idempotente, crea el usuario E2E y corre Playwright con Chromium.
 
 ## Estructura
 

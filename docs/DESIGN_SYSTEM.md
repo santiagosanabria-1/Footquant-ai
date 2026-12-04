@@ -32,7 +32,8 @@ Geist (sans) y Geist Mono (cifras tabulares e identificadores), cargadas con `ne
 
 ## Componentes base
 
-- shadcn/ui (Radix): `button`, `badge`, `card`, `skeleton`, `separator`, `tooltip`.
+- shadcn/ui (Radix): `button`, `badge`, `card`, `skeleton`, `separator`, `tooltip`, `input`, `label`, `dropdown-menu`, `sheet`, `sidebar` (colapsable a iconos; en móvil se abre como `sheet`).
+- Hooks: `@footquant/ui/hooks/use-mobile`.
 - Propios: `data-kind-badge`, `state-message`, `status-indicator`.
 
 Importación: `@footquant/ui/components/<nombre>`; utilidades en `@footquant/ui/lib/*`.

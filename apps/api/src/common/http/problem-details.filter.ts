@@ -53,6 +53,7 @@ export function toProblem(exception: unknown, instance: string, requestId?: stri
         : typeof body === 'object' && body !== null && 'message' in body && typeof body.message === 'string'
           ? body.message
           : undefined;
+    const errors = status < 500 ? validationErrors(body) : undefined;
     return {
       type: 'about:blank',
       title: TITLES[status] ?? exception.name,
@@ -60,6 +61,7 @@ export function toProblem(exception: unknown, instance: string, requestId?: stri
       code: codeFor(status),
       instance,
       ...(detail !== undefined && status < 500 ? { detail } : {}),
+      ...(errors ? { errors } : {}),
       ...(requestId ? { requestId } : {}),
     };
   }
@@ -72,6 +74,22 @@ export function toProblem(exception: unknown, instance: string, requestId?: stri
     instance,
     ...(requestId ? { requestId } : {}),
   };
+}
+
+/** Extrae errores de campo con forma `{ path, message }` (los genera ZodValidationPipe). */
+function validationErrors(body: unknown): Array<{ path: string; message: string }> | undefined {
+  if (typeof body !== 'object' || body === null || !('errors' in body) || !Array.isArray(body.errors)) {
+    return undefined;
+  }
+  return body.errors.filter(
+    (e: unknown): e is { path: string; message: string } =>
+      typeof e === 'object' &&
+      e !== null &&
+      'path' in e &&
+      typeof e.path === 'string' &&
+      'message' in e &&
+      typeof e.message === 'string',
+  );
 }
 
 function codeFor(status: number): string {

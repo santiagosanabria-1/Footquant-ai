@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { Badge } from '@footquant/ui/components/badge';
 import { Button } from '@footquant/ui/components/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@footquant/ui/components/card';
@@ -25,11 +24,8 @@ const PALETTE = [
 
 export default function DesignSystemPage() {
   return (
-    <main id="contenido" className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 py-10 sm:px-6">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 py-8 sm:px-6">
       <header className="space-y-2">
-        <Link href="/" className="text-sm font-medium text-info-strong underline-offset-4 hover:underline">
-          ← Inicio
-        </Link>
         <h1 className="text-2xl font-semibold tracking-tight">Sistema de diseño</h1>
         <p className="max-w-prose text-muted-foreground">
           Referencia viva de tokens y componentes base. Todo componente nuevo debe construirse sobre
@@ -134,6 +130,6 @@ export default function DesignSystemPage() {
           </CardContent>
         </Card>
       </section>
-    </main>
+    </div>
   );
 }

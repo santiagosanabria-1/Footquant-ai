@@ -28,9 +28,29 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U footquant_migrator -d footquant"
           --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:8-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 20
     env:
-      # Credenciales efímeras del contenedor de CI; ningún secreto real.
+      # Credenciales efímeras de los contenedores de CI; ningún secreto real.
+      POSTGRES_USER: footquant_migrator
+      POSTGRES_DB: footquant
+      FOOTQUANT_APP_DB_PASSWORD: ci-only-app-password
+      FOOTQUANT_ANALYTICS_DB_PASSWORD: ci-only-analytics-password
       MIGRATION_DATABASE_URL: postgresql://footquant_migrator:ci-only-password@localhost:5432/footquant
+      DATABASE_URL: postgresql://footquant_app:ci-only-app-password@localhost:5432/footquant
+      REDIS_URL: redis://localhost:6379/0
+      WEB_ORIGIN: http://localhost:3100
+      TRUST_PROXY: loopback
+      # El motor no se levanta en este job: la API lo reporta como caído en /health/ready.
+      ANALYTICS_ENGINE_URL: http://localhost:8000
+      ANALYTICS_ENGINE_TOKEN: ci-only-engine-token-0123456789abcdef
+      API_INTERNAL_URL: http://localhost:4000
+      E2E_USER_EMAIL: e2e-owner@footquant.test
+      E2E_USER_PASSWORD: ci-only-e2e-password-7Kq2
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -39,6 +59,11 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Roles de base de datos (mismo script que Docker)
+        env:
+          PGHOST: localhost
+          PGPASSWORD: ci-only-password
+        run: sh infrastructure/docker/postgres/init/01-roles.sh
       - name: Migraciones aplicables desde cero
         run: pnpm --filter @footquant/api exec prisma migrate deploy
       - name: Sin drift entre schema.prisma y migraciones
@@ -48,6 +73,22 @@ jobs:
       # El motor Python tiene su propio job; aquí se excluye del grafo de Turborepo.
       - run: pnpm turbo run lint typecheck test build --filter='!@footquant/analytics-engine'
       - run: pnpm --filter @footquant/api test:e2e
+      - name: Usuario E2E (CLI de altas)
+        env:
+          FOOTQUANT_NEW_USER_PASSWORD: ${{ env.E2E_USER_PASSWORD }}
+        run: pnpm --filter @footquant/api user:create -- --email "$E2E_USER_EMAIL" --name "Owner E2E" --role owner
+      - name: Navegador de Playwright
+        run: pnpm --filter @footquant/web exec playwright install --with-deps chromium
+      - name: E2E web (Playwright)
+        run: pnpm --filter @footquant/web test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          retention-days: 7
 
   python:
     name: analytics-engine (ruff · pytest)
