@@ -1,0 +1,117 @@
+{
+  "_synthetic": true,
+  "get": "fixtures",
+  "parameters": { "ids": "700002" },
+  "errors": [],
+  "results": 1,
+  "paging": { "current": 1, "total": 1 },
+  "response": [
+    {
+      "fixture": {
+        "id": 700002,
+        "referee": "Árbitro Sintético",
+        "timezone": "UTC",
+        "date": "2026-11-28T18:30:00+00:00",
+        "timestamp": 1795890600,
+        "periods": { "first": 1795890600, "second": 1795894200 },
+        "venue": { "id": 502, "name": "Estadio Sintético B", "city": null },
+        "status": { "long": "Match Finished", "short": "FT", "elapsed": 90, "extra": null }
+      },
+      "league": {
+        "id": 9001,
+        "name": "Liga Sintética",
+        "country": "Paislandia",
+        "logo": null,
+        "flag": null,
+        "season": 2026,
+        "round": "Regular Season - 13"
+      },
+      "teams": {
+        "home": { "id": 802, "name": "Equipo Sintético B", "logo": null, "winner": true },
+        "away": { "id": 803, "name": "Equipo Sintético C", "logo": null, "winner": false }
+      },
+      "goals": { "home": 2, "away": 1 },
+      "score": {
+        "halftime": { "home": 1, "away": 1 },
+        "fulltime": { "home": 2, "away": 1 },
+        "extratime": { "home": null, "away": null },
+        "penalty": { "home": null, "away": null }
+      },
+      "events": [
+        {
+          "time": { "elapsed": 45, "extra": 2 },
+          "team": { "id": 802, "name": "Equipo Sintético B", "logo": null },
+          "player": { "id": 9101, "name": "Jugador Sintético 1" },
+          "assist": { "id": null, "name": null },
+          "type": "Goal",
+          "detail": "Normal Goal",
+          "comments": null
+        },
+        {
+          "time": { "elapsed": 60, "extra": null },
+          "team": { "id": 803, "name": "Equipo Sintético C", "logo": null },
+          "player": { "id": 9201, "name": "Jugador Sintético 2" },
+          "assist": { "id": 9202, "name": "Jugador Sintético 3" },
+          "type": "subst",
+          "detail": "Substitution 1",
+          "comments": null
+        }
+      ],
+      "lineups": [
+        {
+          "team": { "id": 802, "name": "Equipo Sintético B", "logo": null, "colors": null },
+          "formation": "4-3-3",
+          "startXI": [
+            {
+              "player": {
+                "id": 9101,
+                "name": "Jugador Sintético 1",
+                "number": 9,
+                "pos": "F",
+                "grid": "4:2"
+              }
+            }
+          ],
+          "substitutes": [
+            {
+              "player": {
+                "id": 9102,
+                "name": "Jugador Sintético 4",
+                "number": 18,
+                "pos": "M",
+                "grid": null
+              }
+            }
+          ],
+          "coach": { "id": 77, "name": "Entrenador Sintético", "photo": null }
+        }
+      ],
+      "statistics": [
+        {
+          "team": { "id": 802, "name": "Equipo Sintético B", "logo": null },
+          "statistics": [
+            { "type": "Shots on Goal", "value": 6 },
+            { "type": "Ball Possession", "value": "58%" },
+            { "type": "Yellow Cards", "value": null }
+          ]
+        }
+      ],
+      "players": [
+        {
+          "team": {
+            "id": 802,
+            "name": "Equipo Sintético B",
+            "logo": null,
+            "update": "2026-11-28T21:00:00+00:00"
+          },
+          "players": [
+            {
+              "player": { "id": 9101, "name": "Jugador Sintético 1", "photo": null },
+              "statistics": [{ "games": {}, "goals": {} }]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

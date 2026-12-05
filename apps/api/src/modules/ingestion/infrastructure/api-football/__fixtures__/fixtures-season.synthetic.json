@@ -1,0 +1,74 @@
+{
+  "_synthetic": true,
+  "get": "fixtures",
+  "parameters": { "league": "9001", "season": "2026" },
+  "errors": [],
+  "results": 2,
+  "paging": { "current": 1, "total": 1 },
+  "response": [
+    {
+      "fixture": {
+        "id": 700001,
+        "referee": "Árbitro Sintético, Paislandia",
+        "timezone": "UTC",
+        "date": "2026-12-05T20:00:00+00:00",
+        "timestamp": 1796500800,
+        "periods": { "first": null, "second": null },
+        "venue": { "id": 501, "name": "Estadio Sintético", "city": "Ciudad Ficticia" },
+        "status": { "long": "Not Started", "short": "NS", "elapsed": null, "extra": null }
+      },
+      "league": {
+        "id": 9001,
+        "name": "Liga Sintética",
+        "country": "Paislandia",
+        "logo": null,
+        "flag": null,
+        "season": 2026,
+        "round": "Regular Season - 14"
+      },
+      "teams": {
+        "home": { "id": 801, "name": "Equipo Sintético A", "logo": null, "winner": null },
+        "away": { "id": 802, "name": "Equipo Sintético B", "logo": null, "winner": null }
+      },
+      "goals": { "home": null, "away": null },
+      "score": {
+        "halftime": { "home": null, "away": null },
+        "fulltime": { "home": null, "away": null },
+        "extratime": { "home": null, "away": null },
+        "penalty": { "home": null, "away": null }
+      }
+    },
+    {
+      "fixture": {
+        "id": 700002,
+        "referee": null,
+        "timezone": "UTC",
+        "date": "2026-11-28T18:30:00+00:00",
+        "timestamp": 1795890600,
+        "periods": { "first": 1795890600, "second": 1795894200 },
+        "venue": { "id": null, "name": null, "city": null },
+        "status": { "long": "Match Finished", "short": "PEN", "elapsed": 120, "extra": null }
+      },
+      "league": {
+        "id": 9001,
+        "name": "Liga Sintética",
+        "country": "Paislandia",
+        "logo": null,
+        "flag": null,
+        "season": 2026,
+        "round": "Regular Season - 13"
+      },
+      "teams": {
+        "home": { "id": 802, "name": "Equipo Sintético B", "logo": null, "winner": true },
+        "away": { "id": 803, "name": "Equipo Sintético C", "logo": null, "winner": false }
+      },
+      "goals": { "home": 1, "away": 1 },
+      "score": {
+        "halftime": { "home": 0, "away": 1 },
+        "fulltime": { "home": 1, "away": 1 },
+        "extratime": { "home": 0, "away": 0 },
+        "penalty": { "home": 4, "away": 3 }
+      }
+    }
+  ]
+}

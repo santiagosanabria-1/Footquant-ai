@@ -30,7 +30,7 @@ Plataforma de inteligencia estadística de fútbol. Uso personal hoy, SaaS maña
 
 ## Integración con API-Football
 
-- **No inventar endpoints, parámetros, headers ni campos.** El contrato está marcado ⚠ en `docs/API_INTEGRATION.md` hasta verificarlo con la documentación oficial (bloqueada por Cloudflare para herramientas automatizadas). No escribir el adaptador hasta verificar.
+- **No inventar endpoints, parámetros, headers ni campos.** El contrato quedó verificado el 2026-12-04 contra la documentación oficial y su OpenAPI 3.9.3 (marcado ✅ en `docs/API_INTEGRATION.md`); lo marcado ❓ no está documentado y se trata de forma defensiva. Cualquier campo nuevo se verifica antes de usarlo. La documentación está tras Cloudflare: las herramientas automatizadas no la leen; sí el navegador del usuario (Claude in Chrome).
 - Respetar el presupuesto de cuota (reserva de seguridad incluida). Ningún test ni CI llama al proveedor real.
 
 ## Código

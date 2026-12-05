@@ -10,6 +10,7 @@ import { RedisModule } from './infrastructure/redis/redis.module.js';
 import { AdministrationModule } from './modules/administration/administration.module.js';
 import { FootballModule } from './modules/football/football.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
+import { IngestionModule } from './modules/ingestion/ingestion.module.js';
 
 /** Expone la configuración validada como proveedor global. */
 @Module({})
@@ -63,6 +64,7 @@ export class AppModule {
         IdentityModule,
         FootballModule,
         AdministrationModule,
+        IngestionModule,
       ],
       providers: [
         { provide: APP_FILTER, useClass: ProblemDetailsFilter },

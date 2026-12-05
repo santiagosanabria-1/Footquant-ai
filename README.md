@@ -38,6 +38,19 @@ pnpm --filter @footquant/api user:create -- --email tu@correo.com --name "Tu nom
 
 Roles: `owner`, `analyst`, `viewer`. `--update-existing` restablece la contraseña y el rol de un usuario existente y cierra sus sesiones.
 
+### Datos deportivos (API-Football)
+
+Pon tu clave en `.env` como `API_FOOTBALL_KEY` (nunca en el código ni en el chat). Variables relacionadas: `API_FOOTBALL_DAILY_LIMIT` (100), `API_FOOTBALL_QUOTA_RESERVE` (15), `API_FOOTBALL_REQUESTS_PER_MINUTE` (10) y `SYNC_ENABLED` (`false`: el programador no arranca). Detalle en `docs/API_INTEGRATION.md` y ADR-0013.
+
+```bash
+# Seguir una competición (id de liga del proveedor) y sincronizar a mano
+pnpm --filter @footquant/api sync -- track --league <id>
+pnpm --filter @footquant/api sync -- run competitions      # también: season-fixtures, day-fixtures,
+                                                            # fixture-details, standings, quota-reconcile
+```
+
+El consumo de cuota, las peticiones de las últimas 24 h y las sincronizaciones recientes se ven en `/administracion`.
+
 | Servicio | URL |
 |---|---|
 | Web | http://localhost:3100 (sistema de diseño en `/sistema-diseno`) |

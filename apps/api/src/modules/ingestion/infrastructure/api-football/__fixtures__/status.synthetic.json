@@ -1,0 +1,16 @@
+{
+  "_synthetic": true,
+  "get": "status",
+  "parameters": [],
+  "errors": [],
+  "results": 1,
+  "response": {
+    "account": {
+      "firstname": "Nombre",
+      "lastname": "Sintético",
+      "email": "cuenta@example.invalid"
+    },
+    "subscription": { "plan": "Free", "end": "2027-12-04T00:00:00+00:00", "active": true },
+    "requests": { "current": 12, "limit_day": 100 }
+  }
+}

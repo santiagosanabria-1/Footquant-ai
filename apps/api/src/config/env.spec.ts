@@ -32,6 +32,24 @@ describe('parseEnv', () => {
     }
   });
 
+  it('cuota del proveedor: valores Free por defecto y reserva menor que el límite', () => {
+    const env = parseEnv(valid);
+    expect(env.API_FOOTBALL_DAILY_LIMIT).toBe(100);
+    expect(env.API_FOOTBALL_QUOTA_RESERVE).toBe(15);
+    expect(parseEnv({ ...valid, API_FOOTBALL_DAILY_LIMIT: '7500' }).API_FOOTBALL_DAILY_LIMIT).toBe(
+      7500,
+    );
+    expect(() =>
+      parseEnv({ ...valid, API_FOOTBALL_DAILY_LIMIT: '10', API_FOOTBALL_QUOTA_RESERVE: '10' }),
+    ).toThrow(/API_FOOTBALL_QUOTA_RESERVE/);
+  });
+
+  it('SYNC_ENABLED es false salvo "true" explícito', () => {
+    expect(parseEnv(valid).SYNC_ENABLED).toBe(false);
+    expect(parseEnv({ ...valid, SYNC_ENABLED: 'true' }).SYNC_ENABLED).toBe(true);
+    expect(() => parseEnv({ ...valid, SYNC_ENABLED: 'yes' })).toThrow(/SYNC_ENABLED/);
+  });
+
   it('exige las variables obligatorias', () => {
     expect(() => parseEnv({})).toThrow(InvalidEnvironmentError);
   });

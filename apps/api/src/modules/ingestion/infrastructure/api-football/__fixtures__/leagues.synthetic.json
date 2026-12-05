@@ -1,0 +1,45 @@
+{
+  "_synthetic": true,
+  "get": "leagues",
+  "parameters": { "id": "9001" },
+  "errors": [],
+  "results": 2,
+  "paging": { "current": 1, "total": 1 },
+  "response": [
+    {
+      "league": {
+        "id": 9001,
+        "name": "Liga Sintética",
+        "type": "League",
+        "logo": "https://media.api-sports.io/football/leagues/9001.png"
+      },
+      "country": { "name": "Paislandia", "code": "PL", "flag": null },
+      "seasons": [
+        {
+          "year": 2026,
+          "start": "2026-08-01",
+          "end": "2027-05-30",
+          "current": true,
+          "coverage": {
+            "fixtures": {
+              "events": true,
+              "lineups": true,
+              "statistics_fixtures": false,
+              "statistics_players": false
+            },
+            "standings": true,
+            "players": true,
+            "top_scorers": true,
+            "top_assists": true,
+            "top_cards": true,
+            "injuries": true,
+            "predictions": true,
+            "odds": false
+          }
+        },
+        { "year": 2025, "start": "2025-08-02", "end": null, "current": false, "coverage": null }
+      ]
+    },
+    { "league": { "id": "no-numérico", "name": "Elemento inválido" }, "seasons": [] }
+  ]
+}

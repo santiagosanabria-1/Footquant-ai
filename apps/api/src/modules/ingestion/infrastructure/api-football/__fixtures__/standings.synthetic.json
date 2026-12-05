@@ -1,0 +1,90 @@
+{
+  "_synthetic": true,
+  "get": "standings",
+  "parameters": { "league": "9001", "season": "2026" },
+  "errors": [],
+  "results": 1,
+  "paging": { "current": 1, "total": 1 },
+  "response": [
+    {
+      "league": {
+        "id": 9001,
+        "name": "Liga Sintética",
+        "country": "Paislandia",
+        "logo": null,
+        "flag": null,
+        "season": 2026,
+        "standings": [
+          [
+            {
+              "rank": 1,
+              "team": { "id": 802, "name": "Equipo Sintético B", "logo": null },
+              "points": 30,
+              "goalsDiff": 12,
+              "group": "Grupo A",
+              "form": "WWDLW",
+              "status": "same",
+              "description": "Clasificación sintética",
+              "all": {
+                "played": 13,
+                "win": 9,
+                "draw": 3,
+                "lose": 1,
+                "goals": { "for": 25, "against": 13 }
+              },
+              "home": {
+                "played": 7,
+                "win": 5,
+                "draw": 2,
+                "lose": 0,
+                "goals": { "for": 15, "against": 5 }
+              },
+              "away": {
+                "played": 6,
+                "win": 4,
+                "draw": 1,
+                "lose": 1,
+                "goals": { "for": 10, "against": 8 }
+              },
+              "update": "2026-11-29T00:00:00+00:00"
+            }
+          ],
+          [
+            {
+              "rank": 1,
+              "team": { "id": 803, "name": "Equipo Sintético C", "logo": null },
+              "points": 20,
+              "goalsDiff": 3,
+              "group": "Grupo B",
+              "form": null,
+              "status": "same",
+              "description": null,
+              "all": {
+                "played": 13,
+                "win": 6,
+                "draw": 2,
+                "lose": 5,
+                "goals": { "for": 18, "against": 15 }
+              },
+              "home": {
+                "played": 7,
+                "win": 4,
+                "draw": 1,
+                "lose": 2,
+                "goals": { "for": 10, "against": 7 }
+              },
+              "away": {
+                "played": 6,
+                "win": 2,
+                "draw": 1,
+                "lose": 3,
+                "goals": { "for": 8, "against": 8 }
+              },
+              "update": "2026-11-29T00:00:00+00:00"
+            }
+          ]
+        ]
+      }
+    }
+  ]
+}

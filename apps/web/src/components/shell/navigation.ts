@@ -13,7 +13,7 @@ export interface NavItem {
   readonly title: string;
   readonly icon: LucideIcon;
   /** Sin href: módulo aún no disponible (se muestra deshabilitado, nunca con datos falsos). */
-  readonly href?: '/' | '/sistema-diseno';
+  readonly href?: '/' | '/administracion' | '/sistema-diseno';
 }
 
 export const PRIMARY_NAV: readonly NavItem[] = [
@@ -25,6 +25,6 @@ export const PRIMARY_NAV: readonly NavItem[] = [
 ];
 
 export const SECONDARY_NAV: readonly NavItem[] = [
-  { title: 'Administración', icon: Settings },
+  { title: 'Administración', icon: Settings, href: '/administracion' },
   { title: 'Sistema de diseño', icon: Palette, href: '/sistema-diseno' },
 ];
